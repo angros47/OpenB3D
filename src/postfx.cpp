@@ -70,7 +70,7 @@ PostFX* PostFX::CreatePostFX(Camera* cam, int passes){
 
 void PostFX::FreePostFX(){
 	for (int it=0; it<no_passes; it++){
-		delete pass[it].tex;
+		delete []pass[it].tex;
 	}
 
 	delete []pass;
@@ -134,19 +134,27 @@ void PostFX::AddRenderTarget(int pass_no, int numColBufs, bool depth, int format
 		glBindTexture (GL_TEXTURE_2D, pass[pass_no].tex[numColBufs]);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
-		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
 
 #ifndef GLES2
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_STENCIL, pass[pass_no].width, pass[pass_no].height, 0, GL_DEPTH_COMPONENT, GL_FLOAT, 0);		
-#else
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_STENCIL, pass[pass_no].width, pass[pass_no].height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_BYTE, 0);
-#endif
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, pass[pass_no].width, pass[pass_no].height, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 0);
 		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, pass[pass_no].tex[numColBufs], 0);
-
+#else
+		// Su GLES 2.0 puro, le texture depth+stencil richiedono GL_OES_packed_depth_stencil (0x84FA)
+		// e due chiamate separate per GL_DEPTH_ATTACHMENT e GL_STENCIL_ATTACHMENT
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_STENCIL, pass[pass_no].width, pass[pass_no].height, 0, GL_DEPTH_STENCIL, 0x84FA /* GL_UNSIGNED_INT_24_8_OES */, 0);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, pass[pass_no].tex[numColBufs], 0);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_TEXTURE_2D, pass[pass_no].tex[numColBufs], 0);
+#endif
 	}else{
 		pass[pass_no].d=0;
+#ifndef GLES2
 		glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, renderbuffer); 
+#else
+		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, renderbuffer);
+		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, renderbuffer);
+#endif
 	}
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 

@@ -61,7 +61,7 @@ void ShadowObject::SetShadowColor(int R, int G, int B, int A){
 void ShadowObject::ShadowInit(){
 		int StencilBits;
 		glGetIntegerv(GL_STENCIL_BITS, &StencilBits);
-		midStencilVal = (StencilBits - 1)^2;
+		midStencilVal = (StencilBits > 0) ? (1 << (StencilBits - 1)) : 0;
 		glClearStencil(midStencilVal);
 }
 
@@ -147,7 +147,7 @@ void ShadowObject::Update(Camera* Cam){
 
 void ShadowObject::RenderVolume(){
 	glEnable(GL_POLYGON_OFFSET_FILL);
-	glPolygonOffset(0.0, 4.0);
+	glPolygonOffset(0, 4.0);
 	list<ShadowObject*>::iterator it;
 	for(it=shadow_list.begin();it!=shadow_list.end();it++){
 		ShadowObject* S=*it;
@@ -268,7 +268,7 @@ void ShadowObject::Init(){
 				else if (v1b_v2b!=0 && v1c_v2a!=0 && at->tb==-1){
 					at->tb = b;
 					bt->ta = a;}
-				else if (v1c_v2b!=0 && v1a_v2a!=0 && at->ta==-1){
+				else if (v1c_v2b!=0 && v1a_v2a!=0 && at->tc==-1){
 					at->tc = b;
 					bt->ta = a;}
 			}

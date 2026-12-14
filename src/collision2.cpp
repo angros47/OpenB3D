@@ -68,7 +68,7 @@ int PositionEntities(int update_old,int add_to_new){
 
 }
 
-void clearCollisions(){
+/*void clearCollisions(){
 
 	list<CollisionPair*>::iterator cp_it;
 
@@ -90,7 +90,7 @@ void clearCollisions(){
 			ent.collision.clear();
 		}
 	}
-}
+}*/
 
 void UpdateStaticCollisions(){
 	list<CollisionPair*>::iterator cp_it;
@@ -245,6 +245,7 @@ void UpdateStaticCollisions(){
 	} // end of collision pair loop
 }
 
+
 // dynamic to dynamic
 void UpdateDynamicCollisions(){
 
@@ -257,13 +258,16 @@ void UpdateDynamicCollisions(){
 
 	Transform c_tform(c_mat,c_vec_v);
 
-	static Pivot* piv1o=Pivot::CreatePivot();
-	static Pivot* piv1=Pivot::CreatePivot(piv1o);
-	static Pivot* piv11=Pivot::CreatePivot(piv1o);
-	static Pivot* piv111=Pivot::CreatePivot(piv1o);
+	static struct CollisionPivots {
+		Pivot piv1o, piv1, piv11;
+		Pivot piv2o, piv2;
 
-	static Pivot* piv2o=Pivot::CreatePivot();
-	static Pivot* piv2=Pivot::CreatePivot(piv2o);
+		CollisionPivots() {
+			piv1.AddParent(&piv1o);
+			piv11.AddParent(&piv1o);
+			piv2.AddParent(&piv2o);
+		}
+	} cp;
 
 	/*static Mesh* sphere=Mesh::CreateSphere();
 	sphere->HideEntity();*/
@@ -319,19 +323,19 @@ void UpdateDynamicCollisions(){
 				dy2=ent.old_y-ent2.old_y;
 				dz2=ent.old_z-ent2.old_z;
 
-				piv1->PositionEntity(dx,dy,dz,false);
-				piv2->PositionEntity(dx2,dy2,dz2,false);
+				cp.piv1.PositionEntity(dx,dy,dz,false);
+				cp.piv2.PositionEntity(dx2,dy2,dz2,false);
 
 				//piv1o->RotateEntity(-ent2.mat.GetPitch(),-ent2.mat.GetYaw(),-ent2.mat.GetRoll());
-				ent2.mat.GetInverse2(piv1o->mat);
-				piv1o->mat.SetTranslate(0,0,0);
-				piv1->MQ_Update();
-				piv11->MQ_Update();
-				piv111->MQ_Update();
+				ent2.mat.GetInverse2(cp.piv1o.mat);
+				cp.piv1o.mat.SetTranslate(0,0,0);
+				cp.piv1.MQ_Update();
+				//cp.piv11.MQ_Update();
+				//piv111->MQ_Update();
 				//piv2o->RotateEntity(-ent2.old_pitch,-ent2.old_yaw,-ent2.old_roll);
-				ent2.old_mat.GetInverse2(piv2o->mat);
-				piv2o->mat.SetTranslate(0,0,0);
-				piv2->MQ_Update();
+				ent2.old_mat.GetInverse2(cp.piv2o.mat);
+				cp.piv2o.mat.SetTranslate(0,0,0);
+				cp.piv2.MQ_Update();
 
 				float xx=1,xy=0,xz=0;
 				float yx=0,yy=1,yz=0;
@@ -341,14 +345,14 @@ void UpdateDynamicCollisions(){
 				ent2.mat.TransformVec(yx,yy,yz);
 				ent2.mat.TransformVec(zx,zy,zz);
 
-				piv1o->sx=1/sqrt((xx*xx)+(xy*xy)+(xz*xz));
-				piv1o->sy=1/sqrt((yx*yx)+(yy*yy)+(yz*yz));
-				piv1o->sz=1/sqrt((zx*zx)+(zy*zy)+(zz*zz));
+				cp.piv1o.sx=1/sqrt((xx*xx)+(xy*xy)+(xz*xz));
+				cp.piv1o.sy=1/sqrt((yx*yx)+(yy*yy)+(yz*yz));
+				cp.piv1o.sz=1/sqrt((zx*zx)+(zy*zy)+(zz*zz));
 
 
-				Vector vec_a(piv1->EntityX(true),piv1->EntityY(true),piv1->EntityZ(true));
-				Vector vec_b(piv2->EntityX(true),piv2->EntityY(true),piv2->EntityZ(true));
-				Vector vec_radius(ent.radius_x*piv1o->sx,ent.radius_x*piv1o->sy,ent.radius_x*piv1o->sz);
+				Vector vec_a(cp.piv1.EntityX(true),cp.piv1.EntityY(true),cp.piv1.EntityZ(true));
+				Vector vec_b(cp.piv2.EntityX(true),cp.piv2.EntityY(true),cp.piv2.EntityZ(true));
+				Vector vec_radius(ent.radius_x*cp.piv1o.sx,ent.radius_x*cp.piv1o.sy,ent.radius_x*cp.piv1o.sz);
 
 				CollisionInfo* c_col_info=C_CreateCollisionInfoObject(&vec_a,&vec_b,&vec_radius);
 
@@ -420,34 +424,34 @@ void UpdateDynamicCollisions(){
 					float y=C_CollisionPosY();
 					float z=C_CollisionPosZ();
 
-					piv1o->RotateEntity(0,0,0);
+					cp.piv1o.RotateEntity(0,0,0);
 
-					piv1->PositionEntity(x,y,z,true);
-					piv11->PositionEntity(eci->x,eci->y,eci->z,true);
+					cp.piv1.PositionEntity(x,y,z,true);
+					cp.piv11.PositionEntity(eci->x,eci->y,eci->z,true);
 
 					//piv2o->RotateEntity(0,0,0,false);
 					//piv2o->ScaleEntity(1,1,1,false);
-					piv2o->mat.LoadIdentity();
-					piv2->PositionEntity(eci->nx,eci->ny,eci->nz,false);
+					cp.piv2o.mat.LoadIdentity();
+					cp.piv2.PositionEntity(eci->nx,eci->ny,eci->nz,false);
 
 					//piv1o->PositionEntity(ent2.EntityX(true),ent2.EntityY(true),ent2.EntityZ(true),true);
 					//piv1o->RotateEntity(ent2.mat.GetPitch(),ent2.mat.GetYaw(),ent2.mat.GetRoll());
 					//piv1o->ScaleEntity(1, 1, 1);
-					piv1o->mat.Overwrite(ent2.mat);
-					piv1o->mat.Scale(piv1o->sx,piv1o->sy,piv1o->sz);
-					piv1->MQ_Update();
-					piv11->MQ_Update();
+					cp.piv1o.mat.Overwrite(ent2.mat);
+					cp.piv1o.mat.Scale(cp.piv1o.sx,cp.piv1o.sy,cp.piv1o.sz);
+					cp.piv1.MQ_Update();
+					cp.piv11.MQ_Update();
 
 
 					//piv2o->RotateEntity(ent2.EntityPitch(),ent2.EntityYaw(),ent2.EntityRoll());
-					piv2o->mat.Overwrite(ent2.mat);
-					piv2o->mat.SetTranslate(0,0,0);
-					piv2->MQ_Update();
+					cp.piv2o.mat.Overwrite(ent2.mat);
+					cp.piv2o.mat.SetTranslate(0,0,0);
+					cp.piv2.MQ_Update();
 
 
-					x=piv1->EntityX(true);
-					y=piv1->EntityY(true);
-					z=piv1->EntityZ(true);
+					x=cp.piv1.EntityX(true);
+					y=cp.piv1.EntityY(true);
+					z=cp.piv1.EntityZ(true);
 
 					//sphere->PositionEntity(x,y,z,true);
 
@@ -466,12 +470,12 @@ void UpdateDynamicCollisions(){
 					//
 
 					// update stored collision impact values
-					eci->x=piv11->EntityX(true);
-					eci->y=piv11->EntityY(true);
-					eci->z=piv11->EntityZ(true);
-					eci->nx=piv2->EntityX(true);
-					eci->ny=piv2->EntityY(true);
-					eci->nz=piv2->EntityZ(true);
+					eci->x=cp.piv11.EntityX(true);
+					eci->y=cp.piv11.EntityY(true);
+					eci->z=cp.piv11.EntityZ(true);
+					eci->nx=cp.piv2.EntityX(true);
+					eci->ny=cp.piv2.EntityY(true);
+					eci->nz=cp.piv2.EntityZ(true);
 
 				}
 
@@ -480,7 +484,7 @@ void UpdateDynamicCollisions(){
 				//C_DeleteCollisionObject(c_coll);
 				C_DeleteCollisionInfoObject(c_col_info);
 
-				piv2->PositionEntity(0,0,0,true);
+				/*piv2->PositionEntity(0,0,0,true);
 				piv2->RotateEntity(0,0,0,true);
 
 				piv1->PositionEntity(0,0,0,true);
@@ -498,7 +502,7 @@ void UpdateDynamicCollisions(){
 
 				piv2o->PositionEntity(0,0,0,true);
 				piv2o->RotateEntity(0,0,0,true);
-				piv2o->ScaleEntity(1,1,1,true);
+				piv2o->ScaleEntity(1,1,1,true);*/
 
 			} // end of dest ent loop
 

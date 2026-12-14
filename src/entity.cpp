@@ -32,6 +32,10 @@ void Entity::FreeEntity(void){
 	// remove from collision entity lists
 	if(collision_type!=0) CollisionPair::ent_lists[collision_type].remove(this);
 
+	for(unsigned int ix=0;ix<collision.size();ix++){
+		delete collision[ix];
+	}
+
 	// remove from pick entity list
 	if(pick_mode!=0){
 		Pick::ent_list.remove(this);
@@ -108,20 +112,22 @@ void Entity::EntityParent(Entity* parent_ent,int glob){
 		rotmat.Overwrite(m1);
 	}
 
+
+	//set parent
+	parent = parent_ent;
 	if (parent_ent == 0) {
-		parent = 0;
 		Global::root_ent->child_list.push_back(this); 
 	}else{
-		//set parent
-		parent = parent_ent;
 		parent->child_list.push_back(this);
 	}
 
-	//get scaling
-	MQ_GetScaleXYZ(neww,newh,newd);
-	if (neww != 0) {sx = sx * orgw / neww;}
-	if (newh != 0) {sy = sy * orgh / newh;}
-	if (newd != 0) {sz = sz * orgd / newd;}
+	if (glob != 0){
+		//get scaling
+		MQ_GetScaleXYZ(neww,newh,newd);
+		if (neww != 0) {sx = sx * orgw / neww;}
+		if (newh != 0) {sy = sy * orgh / newh;}
+		if (newd != 0) {sz = sz * orgd / newd;}
+	}
 
 	MQ_Update();
 }
@@ -354,7 +360,7 @@ float Entity::EntityPitch(int global){
 			Matrix m;
 			m.Overwrite(rotmat);
 			do{
-				m.Multiply2(parent->rotmat);
+				m.Multiply2(ent->parent->rotmat);
 				ent=ent->parent;
 			}while(ent->parent);
 			return m.GetPitch();
@@ -371,7 +377,7 @@ float Entity::EntityYaw(int global){
 			Matrix m;
 			m.Overwrite(rotmat);
 			do{
-				m.Multiply2(parent->rotmat);
+				m.Multiply2(ent->parent->rotmat);
 				ent=ent->parent;
 			}while(ent->parent);
 			return m.GetYaw();
@@ -388,7 +394,7 @@ float Entity::EntityRoll(int global){
 			Matrix m;
 			m.Overwrite(rotmat);
 			do{
-				m.Multiply2(parent->rotmat);
+				m.Multiply2(ent->parent->rotmat);
 				ent=ent->parent;
 			}while(ent->parent);
 			return m.GetRoll();
@@ -593,7 +599,7 @@ void Entity::PaintEntity(Brush& bru,int recursive){
 	brush.shine=bru.shine;
 	brush.blend=bru.blend;
 	brush.fx=bru.fx;
-	for(int i=0;i<7;i++){
+	for(int i=0;i<8;i++){
 		brush.tex[i]=bru.tex[i];
 		brush.cache_frame[i]=bru.cache_frame[i];
 	}
@@ -872,7 +878,7 @@ void Entity::SetAnimKey(float frame, int pos_key, int rot_key, int scale_key){
 
 				unsigned int t=anim_surf.vert_weight4.size();
 
-				for(unsigned int i=0;i<=anim_surf.vert_weight4.size();i++){
+				for(unsigned int i=0;i<anim_surf.vert_weight4.size();i++){
 					if (anim_surf.vert_weight4[i]>=frame){
 						t=i;
 						break;

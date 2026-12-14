@@ -83,7 +83,7 @@ Texture* Texture::LoadTexture(string filename,int flags){
 		unsigned int name;
 		tex->no_frames=1;
 		tex->width=tex->width/6;
-		tex->frames=new unsigned int[6];
+		//tex->frames=new unsigned int[6];
 
 		unsigned char* dstbuffer=new unsigned char[tex->width*tex->height*4];
 		glGenTextures (1,&name);
@@ -265,6 +265,23 @@ Texture* Texture::CreateTexture(int width,int height,int flags, int frames){
 }
 
 void Texture::FreeTexture(){
+	if (no_frames>1){
+		/*for (int i=0;i<no_frames;i++){
+			glDeleteTextures(1, &frames[i]);
+		}*/
+		glDeleteTextures(no_frames, frames);
+		delete[] frames;
+
+	}else{
+		glDeleteTextures(1, &texture);
+	}
+
+	if (framebuffer!=0){
+		glDeleteRenderbuffers(1, &framebuffer[1]);
+		glDeleteFramebuffers(1, &framebuffer[0]);
+		delete[] framebuffer;
+	}
+
 	tex_list.remove(this);
 	delete this;
 }
@@ -405,10 +422,10 @@ void Texture::BufferToTex(unsigned char* buffer, int frame){
 			glTexImage2D(GL_TEXTURE_CUBE_MAP_NEGATIVE_Z, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, buffer);
 			break;
 		case 4:
-			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_Y, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, buffer);
+			glTexImage2D(GL_TEXTURE_CUBE_MAP_NEGATIVE_Y, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, buffer);
 			break;
 		case 5:
-			glTexImage2D(GL_TEXTURE_CUBE_MAP_NEGATIVE_Y, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, buffer);
+			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_Y, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, buffer);
 			break;
 		}
 		glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
@@ -486,34 +503,28 @@ void Texture::CameraToTex(Camera* cam, int frame){
 		glGenRenderbuffers(1, &framebuffer[1]);
 		if(flags&128){
 			for (int i=0;i<6;i++){
-				switch(i){
-					case 0:
-						glTexImage2D(GL_TEXTURE_CUBE_MAP_NEGATIVE_X, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
-						break;
-					case 1:
-						glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_Z, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
-						break;
-					case 2:
-						glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
-						break;
-					case 3:
-						glTexImage2D(GL_TEXTURE_CUBE_MAP_NEGATIVE_Z, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
-						break;
-					case 4:
-						glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_Y, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
-						break;
-					case 5:
-						glTexImage2D(GL_TEXTURE_CUBE_MAP_NEGATIVE_Y, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
-						break;
-				}
+				glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X+i, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
 			}
 		}else{
 			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
 		}
 
-	}
+		glBindFramebuffer(GL_FRAMEBUFFER, framebuffer[0]);
 
-	glBindFramebuffer(GL_FRAMEBUFFER, framebuffer[0]);
+
+
+		//Depth buffer
+		glBindRenderbuffer(GL_RENDERBUFFER, framebuffer[1]);
+		glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH_STENCIL, width, height);
+#ifdef GLES2
+		glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, framebuffer[1]); 
+		glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, framebuffer[1]); 
+#else
+		glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, framebuffer[1]); 
+#endif
+	}else{
+		glBindFramebuffer(GL_FRAMEBUFFER, framebuffer[0]);
+	}
 
 	if(flags&128){
 		switch (cube_face){
@@ -536,20 +547,10 @@ void Texture::CameraToTex(Camera* cam, int frame){
 			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_Y, texture, 0);
 			break;
 		}
-
 	}else{
 		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
 	}
 
-	//Depth buffer
-	glBindRenderbuffer(GL_RENDERBUFFER, framebuffer[1]);
-	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH_STENCIL, width, height);
-#ifndef GLES2
-	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, framebuffer[1]); 
-	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, framebuffer[1]); 
-#else
-	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, framebuffer[1]); 
-#endif
 
 	cam->Render();
 
@@ -557,8 +558,9 @@ void Texture::CameraToTex(Camera* cam, int frame){
 		ShadowObject::Update(cam);
 
 
-	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0); 
+	//glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0); 
 
+	glBindTexture(target, texture);
 	glGenerateMipmap(target);
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	glBindRenderbuffer(GL_RENDERBUFFER, 0);
@@ -585,9 +587,9 @@ void Texture::DepthBufferToTex(Camera* cam=0 ){
 	}else{
 		Global::camera_in_use=cam;
 		if (framebuffer==0){
-			framebuffer=new unsigned int[1];
+			framebuffer=new unsigned int[2];
 			glGenFramebuffers(1, &framebuffer[0]);
-			//glGenRenderbuffers(1, &framebuffer[1]);
+			glGenRenderbuffers(1, &framebuffer[1]);
 			glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_BYTE, 0);
 
 			glBindFramebuffer(GL_FRAMEBUFFER, framebuffer[0]);
